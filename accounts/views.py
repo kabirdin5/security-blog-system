@@ -4,9 +4,9 @@ from config import User, db
 
 accounts_bp = Blueprint('accounts', __name__, template_folder='templates')
 
+
 @accounts_bp.route('/registration', methods=['GET', 'POST'])
 def registration():
-
     form = RegistrationForm()
 
     if form.validate_on_submit():
@@ -19,7 +19,7 @@ def registration():
                         firstname=form.firstname.data,
                         lastname=form.lastname.data,
                         phone=form.phone.data,
-                        password=form.password.data,
+                        password=form.password.data
                         )
 
         db.session.add(new_user)
@@ -28,11 +28,14 @@ def registration():
         flash('Account Created', category='success')
         return redirect(url_for('accounts.login'))
 
+    else:
+        print(form.errors)
+
     return render_template('accounts/registration.html', form=form)
+
 
 @accounts_bp.route('/login', methods=['GET', 'POST'])
 def login():
-
     form = LoginForm()
 
     if form.validate_on_submit():
@@ -50,6 +53,7 @@ def login():
         return redirect(url_for('posts.posts'))
 
     return render_template('accounts/login.html', form=form)
+
 
 @accounts_bp.route('/account')
 def account():

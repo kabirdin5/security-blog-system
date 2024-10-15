@@ -10,17 +10,19 @@ from flask_migrate import Migrate
 from sqlalchemy import MetaData
 from datetime import datetime
 
+from flask_wtf import recaptcha
+
 app = Flask(__name__)
 
 # SECRET KEY FOR FLASK FORMS
 app.config['SECRET_KEY'] = secrets.token_hex(16)
 
-
-
 # DATABASE CONFIGURATION
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///csc2031blog.db'  # location of database
 app.config['SQLALCHEMY_ECHO'] = True  # SQL commands will be output to console
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False  # prevents signal being made after each change
+app.config['RECAPTCHA_PUBLIC_KEY'] = '6LdgyVUqAAAAAOlpHkzRlx7dr2F0SYp3QTp5Mo96'
+app.config['RECAPTCHA_PRIVATE_KEY'] = '6LdgyVUqAAAAANmq8UrWlHqa4taLr7ZR8nJWh_Pd'
 
 metadata = MetaData(
     naming_convention={
@@ -58,6 +60,7 @@ class Post(db.Model):
         self.body = body
         db.session.commit()
 
+
 class User(db.Model):
     __tablename__ = 'users'
 
@@ -82,6 +85,8 @@ class User(db.Model):
         self.phone = phone
         self.password = password
 
+
+
     def verify_password(self, givenPassword):
         if self.password == givenPassword:
             return True
@@ -98,10 +103,12 @@ class PostView(ModelView):
     column_hide_backrefs = False
     column_list = ('id', 'userid', 'created', 'title', 'body', 'user')
 
+
 class UserView(ModelView):
     column_display_pk = True  # optional, but I like to see the IDs in the list
     column_hide_backrefs = False
     column_list = ('id', 'email', 'password', 'firstname', 'lastname', 'phone', 'posts')
+
 
 admin = Admin(app, name='DB Admin', template_mode='bootstrap4')
 admin._menu = admin._menu[1:]
