@@ -1,4 +1,6 @@
-from flask import Blueprint, render_template, flash, redirect, url_for
+from flask import Blueprint, render_template, flash, redirect, url_for, session
+from markupsafe import Markup
+
 from accounts.forms import RegistrationForm, LoginForm
 from config import User, db
 
@@ -38,16 +40,27 @@ def registration():
 def login():
     form = LoginForm()
 
+    if not session.get('attempts'):
+        session['attempts'] = 0
+
     if form.validate_on_submit():
 
-        if not User.query.filter_by(email=form.email.data).first():
-            flash('User account does not exist', category="danger")
+        queryEmail = User.query.filter_by(email=form.email.data).first()
+
+        if queryEmail is None or not queryEmail.verify_password(form.password.data):
+            session['attempts'] += 1
+
+            if session['attempts'] >= 3:
+                flash('Number of incorrect login attempts exceeded.', category="danger")
+                session['attempts'] = 0
+                return render_template('accounts/Login.html')
+
+            attemptsLeft = str(3 - session['attempts'])
+            flash('Your login details are incorrect. Please try again. Attempts remaining: ' + attemptsLeft,
+                  category="danger")
             return render_template('accounts/login.html', form=form)
 
-        else:
-            if not User.query.filter_by(email=form.email.data).first().verify_password(form.password.data):
-                flash('Password does not match', category="danger")
-                return render_template('accounts/login.html', form=form)
+        session['attempts'] = 0
 
         flash('Account Logged In', category='success')
         return redirect(url_for('posts.posts'))

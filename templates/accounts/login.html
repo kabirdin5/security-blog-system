@@ -8,33 +8,52 @@
             <div class="col-6">
                 <form method="POST">
                     <div class="p-2 bg-light border border-primary">
-                        {{ form.csrf_token() }}
-                        <div>
+
+                        {% if form %}
+                            {{ form.csrf_token() }}
+                            <div>
                                 {% with messages = get_flashed_messages(with_categories=true) %}
                                 {% for category, message in messages %}
                                 <div class="alert alert-{{ category }} mt-3 alert-dismissible" role="alert">
-                                    {{ message }}. Go to <a href="{{ url_for('accounts.registration') }}">view Registration page</a>.
+                                    {{ message }}
                                     <button type="button" class="btn-close" data-bs-dismiss="alert" onclick=delete_flash(this)>
                                         <span>&times;</span>
                                     </button>
                                 </div>
                                 {% endfor %}
                                 {% endwith %}
-                        </div>
+                            </div>
 
-                        <div class="form-group">
-                            {{ form.email.label}}<span style="color: red">*</span>
-                            {{ form.email(class="form-control") }}
-                        </div>
-                        <div class="form-group">
-                            {{ form.password.label}}<span style="color: red">*</span>
-                            {{ form.password(class="form-control") }}
-                        </div>
-                        <div class="form-group">{{ form.recaptcha }}</div>
-                        <div>
-                            {{ form.submit(class="btn btn-success") }}
-                        </div>
+                            <div class="form-group">
+                                {{ form.email.label}}<span style="color: red">*</span>
+                                {{ form.email(class="form-control") }}
+                            </div>
+                            <div class="form-group">
+                                {{ form.password.label}}<span style="color: red">*</span>
+                                {{ form.password(class="form-control") }}
+                            </div>
+                            <div class="form-group">
+                                {{ form.recaptcha }}
+                            </div>
+                            <div>
+                                {{ form.submit(class="btn btn-success") }}
+                            </div>
+                        {% endif %}
 
+                        {%if not form%}
+                            <div>
+                                {% with messages = get_flashed_messages(with_categories=true) %}
+                                {% for category, message in messages %}
+                                <div class="alert alert-{{ category }} mt-3 alert-dismissible" role="alert">
+                                    {{ message }}. Please click <a href="/login">here</a> to unlock account
+                                    <button type="button" class="btn-close" data-bs-dismiss="alert" onclick=delete_flash(this)>
+                                        <span>&times;</span>
+                                    </button>
+                                </div>
+                                {% endfor %}
+                                {% endwith %}
+
+                        {% endif%}
 
                     </div>
                 </form>
