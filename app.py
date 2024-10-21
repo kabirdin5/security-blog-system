@@ -1,3 +1,5 @@
+from flask_limiter import RateLimitExceeded
+
 from config import app
 from flask import render_template
 
@@ -5,5 +7,10 @@ from flask import render_template
 def index():
     return render_template('home/index.html')
 
+@app.errorhandler(429)
+def errorHandling(e):
+    return render_template('errors/error.html'), 429
+
 if __name__ == '__main__':
     app.run()
+
