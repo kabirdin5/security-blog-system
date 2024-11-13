@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <div class="row">
+        <div class="col-8 offset-2">
+            <h1 class="text-center">Multi-Factor Authentication Setup</h1>
+        </div>
+    </div>
+    <div class="p-2 row">
+        <div class="col-8 offset-2">
+            <div></div>
+
+            <form method="POST">
+                <div style="text-align: left">
+                    <div>
+                        {% with messages = get_flashed_messages(with_categories=true) %}
+                        {% for category, message in messages %}
+                        <div class="alert alert-{{ category }} mt-3 alert-dismissible" role="alert">
+                            {{ message }}.
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" onclick="delete_flash(this)">
+                                <span>&times;</span>
+                            </button>
+                        </div>
+                        {% endfor %}
+                        {% endwith %}
+                    </div>
+                </div>
+
+                <div class="p-2 bg-light border border-secondary">
+                    <p>Open Microsoft Authenticator on your mobile.</p>
+                    <p>
+                        Alternatively, download
+                        <a href="https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2" target="_blank"> Google Authenticator</a>
+                        on your mobile.
+                    </p>
+                </div>
+                <div class="p-2 bg-light border border-secondary">
+                    <p>Select add new account.</p>
+                </div>
+                <div class="p-2 bg-light border border-secondary">
+                    <p>Manually enter Code below.</p>
+                </div>
+
+                <div class="p-2 bg-light border border-primary">
+                    <h2>Code</h2>
+                    <p> {{ secret }} </p>
+                    <h2>QR</h2>
+                    <img src="{{ qrcode(uri, box_size=5, border=5) }}">
+
+                </div>
+                <div class="p-2 bg-light border border-secondary">
+                    <p>Once you have entered the Code, please click <a href="{{ url_for('accounts.login') }}">here</a>.</p>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

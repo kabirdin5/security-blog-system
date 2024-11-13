@@ -4,6 +4,7 @@ from flask_admin import Admin
 from flask_admin.contrib.sqla import ModelView
 from flask_admin.menu import MenuLink
 import secrets
+import pyotp
 
 from flask_sqlalchemy import SQLAlchemy
 from flask_migrate import Migrate
@@ -11,7 +12,9 @@ from sqlalchemy import MetaData
 from datetime import datetime
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
-
+from flask_qrcode import QRcode
+from flask_login import LoginManager
+from flask_login import UserMixin
 
 app = Flask(__name__)
 
@@ -24,6 +27,7 @@ app.config['SQLALCHEMY_ECHO'] = True  # SQL commands will be output to console
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False  # prevents signal being made after each change
 app.config['RECAPTCHA_PUBLIC_KEY'] = '6LdgyVUqAAAAAOlpHkzRlx7dr2F0SYp3QTp5Mo96'
 app.config['RECAPTCHA_PRIVATE_KEY'] = '6LdgyVUqAAAAANmq8UrWlHqa4taLr7ZR8nJWh_Pd'
+app.config['FLASK_ADMIN_FLUID_LAYOUT'] = True
 
 metadata = MetaData(
     naming_convention={
@@ -37,7 +41,10 @@ metadata = MetaData(
 
 db = SQLAlchemy(app, metadata=metadata)
 migrate = Migrate(app, db)
+qrcode = QRcode(app)
 
+#login_manager = LoginManager()
+#login_manager.init_app(app)
 
 # DATABASE TABLES
 class Post(db.Model):
@@ -76,8 +83,15 @@ class User(db.Model):
     lastname = db.Column(db.String(100), nullable=False)
     phone = db.Column(db.String(100), nullable=False)
 
+    mfa_key = db.Column(db.String(100), nullable=False, default=pyotp.random_base32())
+    enable_mfa = db.Column(db.Boolean(), nullable=False, default=False)
+
     # User posts
     posts = db.relationship("Post", order_by=Post.id, back_populates="user")
+
+    #active = db.Column(db.Boolean(), nullable=False, default=True)
+   # authenticated = db.Column(db.Boolean(), nullable=False, default=True)
+    #anonymous = db.Column(db.Boolean(), nullable=False, default=True)
 
     def __init__(self, email, firstname, lastname, phone, password):
         self.email = email
@@ -85,13 +99,40 @@ class User(db.Model):
         self.lastname = lastname
         self.phone = phone
         self.password = password
+        self.mfa_key = pyotp.random_base32()
+        self.enable_mfa = False
 
-
+    #uri = str(pyotp.totp.TOTP('mfa_key').provisioning_uri('self.email', 'self.firstname'))
 
     def verify_password(self, givenPassword):
         if self.password == givenPassword:
             return True
 
+    def verify_pin(self, givenPin):
+        totp = pyotp.TOTP(self.mfa_key)
+        return totp.verify(givenPin)
+
+    def mfaEnabled(self):
+        return self.enable_mfa
+
+    #def verify_mfa(self):
+     #   return self.enable_mfa
+
+   # @property
+    #def is_active(self):
+     #   return self.active
+
+    #@property
+    #def is_authenticated(self):
+     #   return self.authenticated
+
+    #@property
+    #def is_anonymous(self):
+     #   return self.anonymous
+
+   # @login_manager.user_loader
+   # def load_user(id):
+    #    return User.query.get(int(id))
 
 # DATABASE ADMINISTRATOR
 class MainIndexLink(MenuLink):
@@ -108,7 +149,7 @@ class PostView(ModelView):
 class UserView(ModelView):
     column_display_pk = True  # optional, but I like to see the IDs in the list
     column_hide_backrefs = False
-    column_list = ('id', 'email', 'password', 'firstname', 'lastname', 'phone', 'posts')
+    column_list = ('id', 'email', 'password', 'firstname', 'lastname', 'phone', 'posts', 'mfa_key', 'enable_mfa')
 
 
 admin = Admin(app, name='DB Admin', template_mode='bootstrap4')

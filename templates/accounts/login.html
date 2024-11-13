@@ -24,17 +24,21 @@
                                 {% endwith %}
                             </div>
 
-                            <div class="form-group">
+                            <div class="form-group text-left">
                                 {{ form.email.label}}<span style="color: red">*</span>
                                 {{ form.email(class="form-control") }}
-                            </div>
-                            <div class="form-group">
+
                                 {{ form.password.label}}<span style="color: red">*</span>
                                 {{ form.password(class="form-control") }}
+
+                                {{ form.pin.label}}<span style="color: red">*</span>
+                                {{ form.pin(class="form-control") }}
                             </div>
+
                             <div class="form-group">
                                 {{ form.recaptcha }}
                             </div>
+
                             <div>
                                 {{ form.submit(class="btn btn-success") }}
                             </div>

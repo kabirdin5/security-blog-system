@@ -8,7 +8,6 @@ class RegistrationForm(FlaskForm):
     firstname = StringField(validators=[DataRequired()])
     lastname = StringField(validators=[DataRequired()])
     phone = StringField(validators=[DataRequired()])
-    # password = PasswordField(validators=[DataRequired()])
     password = PasswordField(
         validators=[DataRequired(),
                     Length(min=8, max=15, message="Password must be between 8 to 15 characters in length."),
@@ -27,5 +26,6 @@ class RegistrationForm(FlaskForm):
 class LoginForm(FlaskForm):
     email = StringField(validators=[DataRequired()])
     password = PasswordField(validators=[DataRequired()])
+    pin = StringField(validators=[DataRequired()])
     submit = SubmitField()
     recaptcha = RecaptchaField()

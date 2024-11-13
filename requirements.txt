@@ -13,3 +13,6 @@ Flask-SQLAlchemy
 Flask-WTF
 Flask-Admin
 WTForms
+
+pyotp
+flask-qrcode

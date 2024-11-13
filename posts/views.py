@@ -2,6 +2,7 @@ from flask import Blueprint, render_template, flash, url_for, redirect
 from config import db, Post
 from posts.forms import PostForm
 from sqlalchemy import desc
+from flask_login import current_user
 
 posts_bp = Blueprint('posts', __name__, template_folder='template')
 
@@ -11,7 +12,7 @@ def create():
     form = PostForm()
 
     if form.validate_on_submit():
-        new_post = Post(title=form.title.data, body=form.body.data)
+        new_post = Post(userid=current_user.get_id(),title=form.title.data, body=form.body.data)
 
         db.session.add(new_post)
         db.session.commit()
