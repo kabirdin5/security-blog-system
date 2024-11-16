@@ -43,8 +43,12 @@ db = SQLAlchemy(app, metadata=metadata)
 migrate = Migrate(app, db)
 qrcode = QRcode(app)
 
-#login_manager = LoginManager()
-#login_manager.init_app(app)
+login_manager = LoginManager()
+login_manager.init_app(app)
+
+@login_manager.user_loader
+def load_user(id):
+    return User.query.get(int(id))
 
 # DATABASE TABLES
 class Post(db.Model):
@@ -57,8 +61,9 @@ class Post(db.Model):
     body = db.Column(db.Text, nullable=False)
     user = db.relationship("User", back_populates="posts")
 
-    def __init__(self, title, body):
+    def __init__(self, userid, title, body):
         self.created = datetime.now()
+        self.userid = userid
         self.title = title
         self.body = body
 
@@ -69,7 +74,7 @@ class Post(db.Model):
         db.session.commit()
 
 
-class User(db.Model):
+class User(db.Model, UserMixin):
     __tablename__ = 'users'
 
     id = db.Column(db.Integer, primary_key=True)
@@ -89,9 +94,7 @@ class User(db.Model):
     # User posts
     posts = db.relationship("Post", order_by=Post.id, back_populates="user")
 
-    #active = db.Column(db.Boolean(), nullable=False, default=True)
-   # authenticated = db.Column(db.Boolean(), nullable=False, default=True)
-    #anonymous = db.Column(db.Boolean(), nullable=False, default=True)
+    active = db.Column(db.Boolean(), nullable=False, default=True)
 
     def __init__(self, email, firstname, lastname, phone, password):
         self.email = email
@@ -101,8 +104,6 @@ class User(db.Model):
         self.password = password
         self.mfa_key = pyotp.random_base32()
         self.enable_mfa = False
-
-    #uri = str(pyotp.totp.TOTP('mfa_key').provisioning_uri('self.email', 'self.firstname'))
 
     def verify_password(self, givenPassword):
         if self.password == givenPassword:
@@ -115,24 +116,9 @@ class User(db.Model):
     def mfaEnabled(self):
         return self.enable_mfa
 
-    #def verify_mfa(self):
-     #   return self.enable_mfa
-
-   # @property
-    #def is_active(self):
-     #   return self.active
-
-    #@property
-    #def is_authenticated(self):
-     #   return self.authenticated
-
-    #@property
-    #def is_anonymous(self):
-     #   return self.anonymous
-
-   # @login_manager.user_loader
-   # def load_user(id):
-    #    return User.query.get(int(id))
+    @property
+    def is_active(self):
+        return self.active
 
 # DATABASE ADMINISTRATOR
 class MainIndexLink(MenuLink):
@@ -149,7 +135,7 @@ class PostView(ModelView):
 class UserView(ModelView):
     column_display_pk = True  # optional, but I like to see the IDs in the list
     column_hide_backrefs = False
-    column_list = ('id', 'email', 'password', 'firstname', 'lastname', 'phone', 'posts', 'mfa_key', 'enable_mfa')
+    column_list = ('id', 'email', 'password', 'firstname', 'lastname', 'phone', 'mfa_key', 'enable_mfa', 'posts')
 
 
 admin = Admin(app, name='DB Admin', template_mode='bootstrap4')

@@ -8,11 +8,10 @@ posts_bp = Blueprint('posts', __name__, template_folder='template')
 
 @posts_bp.route('/create', methods=('GET', 'POST'))
 def create():
-
     form = PostForm()
 
     if form.validate_on_submit():
-        new_post = Post(userid=current_user.get_id(),title=form.title.data, body=form.body.data)
+        new_post = Post(userid=current_user.get_id(), title=form.title.data, body=form.body.data)
 
         db.session.add(new_post)
         db.session.commit()

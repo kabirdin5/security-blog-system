@@ -1,5 +1,47 @@
 {% extends "base.html" %}
 
 {% block content %}
-    <h1>Account</h1>
+    <div class="container">
+        <h1>Account</h1>
+        <div class ="p-2 row">
+            <div class="col-3"></div>
+            <div class="col-6">
+                <form method="POST">
+                    <div class="p-2 bg-light border border-primary">
+
+                            <div class="form-group text-left">
+                                {% if posts %}
+                                    {% for post in posts %}
+                                        <small><strong>Account No:</strong> {{ current_user.id }}</small><br>
+                                        <small><strong>Email:</strong> {{ current_user.email }}</small><br>
+                                        <small><strong>First Name:</strong> {{ current_user.firstname }}</small><br>
+                                        <small><strong>Last Name:</strong> {{ current_user.lastname }}</small><br>
+                                        <small><strong>Phone No:</strong> {{ current_user.phone }}</small><br>
+                                        <small><strong>Posts:</strong></small><br>
+
+                                        <div class="card border border-dark">
+                                            <div class="card-header bg-dark text-white border border-dark">
+                                                <h4>{{ post.title }}</h4>
+                                                <small>Author: {{ post.user.firstname }} {{ post.user.lastname}} </small><br>
+                                                <small>{{ post.created.strftime('%H:%M:%S %d-%m-%Y') }}</small>
+                                            </div>
+                                            <div class="card-body">{{ post.body }}</div>
+
+                                            <div class="card-footer">
+                                                <a class="navbar-item" href="{{ url_for('posts.update', id=post.id) }}">Update</a>
+                                                <a class="navbar-item" href="{{ url_for('posts.delete', id=post.id) }}">Delete</a>
+                                            </div>
+                                        </div>
+                                    {% endfor %}
+                                {% else %}
+                                    <p>No posts</p>
+                                {% endif %}
+                            </div>
+
+                            </div>
+                </form>
+            <div class="col-3"></div>
+            </div>
+        </div>
+    </div>
 {% endblock %}

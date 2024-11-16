@@ -26,6 +26,7 @@
                     <div class="card border border-dark">
                         <div class="card-header bg-dark text-white border border-dark">
                             <h4>{{ post.title }}</h4>
+                            <small>Author: {{ post.user.firstname }} {{ post.user.lastname}} </small><br>
                             <small>{{ post.created.strftime('%H:%M:%S %d-%m-%Y') }}</small>
                         </div>
                         <div class="card-body">{{ post.body }}</div>
