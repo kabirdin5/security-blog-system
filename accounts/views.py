@@ -1,17 +1,21 @@
 import pyotp
 from flask import Blueprint, render_template, flash, redirect, url_for, session
 from flask_limiter.util import get_remote_address
-from flask_login import login_user, logout_user, current_user
+from flask_login import login_user, logout_user, current_user, login_required
 from markupsafe import Markup
 
 from accounts.forms import RegistrationForm, LoginForm
-from config import User, db, limiter, Post
+from config import User, db, limiter, Post, login_manager
 
 accounts_bp = Blueprint('accounts', __name__, template_folder='templates')
 
 
 @accounts_bp.route('/registration', methods=['GET', 'POST'])
 def registration():
+    if current_user.is_authenticated:
+        flash('You are already logged in', category="info")
+        return redirect(url_for('posts.posts'))
+
     form = RegistrationForm()
 
     if form.validate_on_submit():
@@ -28,8 +32,6 @@ def registration():
                         password=form.password.data
                         )
 
-        new_user.uri = pyotp.TOTP(new_user.mfa_key).provisioning_uri(name=new_user.email, issuer_name="CSC2031")
-
         db.session.add(new_user)
         db.session.commit()
 
@@ -45,6 +47,10 @@ def registration():
 @accounts_bp.route('/login', methods=['GET', 'POST'])
 @limiter.limit('20/minute')
 def login():
+    if current_user.is_authenticated:
+        flash('You are already logged in', category="info")
+        return redirect(url_for('posts.posts'))
+
     form = LoginForm()
 
     if not session.get('attempts'):
@@ -68,12 +74,12 @@ def login():
                 if not user.enable_mfa:
                     flash('You have not enabled Multi-Factor Authentication. Please enable it first to log in.',
                           category='danger')
-                    user.uri = pyotp.TOTP(user.mfa_key).provisioning_uri(name=user.email, issuer_name="CSC2031")
                     return render_template('accounts/setup_mfa.html', secret=user.mfa_key, uri=user.uri)
 
                 session['attempts'] = 0
                 flash('Account Logged In', category='success')
                 login_user(user)
+
                 return redirect(url_for('posts.posts'))
 
         session['attempts'] += 1
@@ -93,12 +99,14 @@ def login():
 
 
 @accounts_bp.route('/logout')
+@login_required
 def logout():
     logout_user()
     return redirect(url_for('index'))
 
 
 @accounts_bp.route('/account')
+@login_required
 def account():
     posts = Post.query.filter_by(userid=current_user.get_id()).all()
     return render_template('accounts/account.html', posts=posts)

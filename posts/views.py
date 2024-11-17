@@ -2,11 +2,12 @@ from flask import Blueprint, render_template, flash, url_for, redirect
 from config import db, Post
 from posts.forms import PostForm
 from sqlalchemy import desc
-from flask_login import current_user
+from flask_login import current_user, login_required
 
 posts_bp = Blueprint('posts', __name__, template_folder='template')
 
 @posts_bp.route('/create', methods=('GET', 'POST'))
+@login_required
 def create():
     form = PostForm()
 
@@ -22,14 +23,19 @@ def create():
     return render_template('posts/create.html', form=form)
 
 @posts_bp.route('/posts')
+@login_required
 def posts():
     all_posts = Post.query.order_by(desc('id')).all()
     return render_template('posts/posts.html', posts=all_posts)
 
 @posts_bp.route('/<int:id>/update', methods=('GET', 'POST'))
+@login_required
 def update(id):
-
     post_to_update = Post.query.filter_by(id=id).first()
+
+    if current_user.get_id() != str(post_to_update.userid):
+        flash('You are not authorised to update this post.', category='danger')
+        return redirect(url_for('posts.posts'))
 
     if not post_to_update:
         return redirect(url_for('posts.posts'))
@@ -48,7 +54,12 @@ def update(id):
     return render_template('posts/update.html', form=form)
 
 @posts_bp.route('/<int:id>/delete')
+@login_required
 def delete(id):
+    if current_user.get_id() != str(Post.query.filter_by(id=id).first().userid):
+        flash('You are not authorised to delete this post.', category='danger')
+        return redirect(url_for('posts.posts'))
+
     Post.query.filter_by(id=id).delete()
     db.session.commit()
 

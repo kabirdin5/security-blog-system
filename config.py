@@ -1,4 +1,4 @@
-from flask import Flask, url_for, flash
+from flask import Flask, url_for, flash, redirect
 
 from flask_admin import Admin
 from flask_admin.contrib.sqla import ModelView
@@ -13,7 +13,7 @@ from datetime import datetime
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from flask_qrcode import QRcode
-from flask_login import LoginManager
+from flask_login import LoginManager, current_user
 from flask_login import UserMixin
 
 app = Flask(__name__)
@@ -44,6 +44,9 @@ migrate = Migrate(app, db)
 qrcode = QRcode(app)
 
 login_manager = LoginManager()
+login_manager.login_view = 'accounts.login'
+login_manager.login_message = 'You must be logged in to access this page.'
+login_manager.login_message_category = 'info'
 login_manager.init_app(app)
 
 @login_manager.user_loader
@@ -90,6 +93,7 @@ class User(db.Model, UserMixin):
 
     mfa_key = db.Column(db.String(100), nullable=False, default=pyotp.random_base32())
     enable_mfa = db.Column(db.Boolean(), nullable=False, default=False)
+    uri = db.Column(db.String(300), nullable=True)
 
     # User posts
     posts = db.relationship("Post", order_by=Post.id, back_populates="user")
@@ -104,6 +108,7 @@ class User(db.Model, UserMixin):
         self.password = password
         self.mfa_key = pyotp.random_base32()
         self.enable_mfa = False
+        self.uri = pyotp.TOTP(self.mfa_key).provisioning_uri(name=self.email, issuer_name="CSC2031")
 
     def verify_password(self, givenPassword):
         if self.password == givenPassword:
@@ -127,12 +132,26 @@ class MainIndexLink(MenuLink):
 
 
 class PostView(ModelView):
+    def is_accessible(self):
+        return current_user.is_authenticated
+
+    def inaccessible_callback(self, name, **kwargs):
+        flash('Administrator access required', category='danger')
+        return redirect(url_for('accounts.login'))
+
     column_display_pk = True
     column_hide_backrefs = False
     column_list = ('id', 'userid', 'created', 'title', 'body', 'user')
 
 
 class UserView(ModelView):
+    def is_accessible(self):
+        return current_user.is_authenticated
+
+    def inaccessible_callback(self, name, **kwargs):
+        flash('Administrator access required', category='danger')
+        return redirect(url_for('accounts.login'))
+
     column_display_pk = True  # optional, but I like to see the IDs in the list
     column_hide_backrefs = False
     column_list = ('id', 'email', 'password', 'firstname', 'lastname', 'phone', 'mfa_key', 'enable_mfa', 'posts')
