@@ -9,7 +9,7 @@ def index():
 
 @app.errorhandler(429)
 def errorHandling(e):
-    return render_template('errors/error.html'), 429
+    return render_template('errors/error1.html'), 429
 
 if __name__ == '__main__':
     app.run()

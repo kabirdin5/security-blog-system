@@ -1,4 +1,7 @@
-from flask import Flask, url_for, flash, redirect
+import logging
+from functools import wraps
+
+from flask import Flask, url_for, flash, redirect, render_template
 
 from flask_admin import Admin
 from flask_admin.contrib.sqla import ModelView
@@ -49,9 +52,11 @@ login_manager.login_message = 'You must be logged in to access this page.'
 login_manager.login_message_category = 'info'
 login_manager.init_app(app)
 
+
 @login_manager.user_loader
 def load_user(id):
     return User.query.get(int(id))
+
 
 # DATABASE TABLES
 class Post(db.Model):
@@ -98,7 +103,11 @@ class User(db.Model, UserMixin):
     # User posts
     posts = db.relationship("Post", order_by=Post.id, back_populates="user")
 
+    log = db.relationship("Log", uselist=False, back_populates="user")
+
     active = db.Column(db.Boolean(), nullable=False, default=True)
+
+    role = db.Column(db.String(), nullable=False, default='end_user')
 
     def __init__(self, email, firstname, lastname, phone, password):
         self.email = email
@@ -109,6 +118,7 @@ class User(db.Model, UserMixin):
         self.mfa_key = pyotp.random_base32()
         self.enable_mfa = False
         self.uri = pyotp.TOTP(self.mfa_key).provisioning_uri(name=self.email, issuer_name="CSC2031")
+        self.role = 'end_user'
 
     def verify_password(self, givenPassword):
         if self.password == givenPassword:
@@ -125,6 +135,30 @@ class User(db.Model, UserMixin):
     def is_active(self):
         return self.active
 
+    def generate_log(self):
+        log = Log(userid=self.id)
+        db.session.add(log)
+        db.session.commit()
+
+
+class Log(db.Model):
+    __tablename__ = 'logs'
+
+    id = db.Column(db.Integer, primary_key=True)
+    userid = db.Column(db.Integer, db.ForeignKey('users.id'))
+    registration = db.Column(db.DateTime, nullable=False)
+    latest_login = db.Column(db.DateTime, nullable=True)
+    previous_login = db.Column(db.DateTime, nullable=True)
+    latest_ip = db.Column(db.String(), nullable=True)
+    previous_ip = db.Column(db.String(), nullable=True)
+
+    user = db.relationship("User", back_populates="log")
+
+    def __init__(self, userid):
+        self.userid = userid
+        self.registration = datetime.now()
+
+
 # DATABASE ADMINISTRATOR
 class MainIndexLink(MenuLink):
     def get_url(self):
@@ -133,28 +167,75 @@ class MainIndexLink(MenuLink):
 
 class PostView(ModelView):
     def is_accessible(self):
-        return current_user.is_authenticated
+        return current_user.is_authenticated and current_user.role == 'db_admin'
 
     def inaccessible_callback(self, name, **kwargs):
+        if current_user.is_authenticated:
+            return render_template('errors/error2.html')
         flash('Administrator access required', category='danger')
         return redirect(url_for('accounts.login'))
 
     column_display_pk = True
     column_hide_backrefs = False
     column_list = ('id', 'userid', 'created', 'title', 'body', 'user')
+    can_create = False
+    can_edit = False
+    can_delete = False
 
 
 class UserView(ModelView):
     def is_accessible(self):
-        return current_user.is_authenticated
+        return current_user.is_authenticated and current_user.role == 'db_admin'
 
     def inaccessible_callback(self, name, **kwargs):
+        if current_user.is_authenticated:
+            return render_template('errors/error2.html')
         flash('Administrator access required', category='danger')
         return redirect(url_for('accounts.login'))
 
     column_display_pk = True  # optional, but I like to see the IDs in the list
     column_hide_backrefs = False
-    column_list = ('id', 'email', 'password', 'firstname', 'lastname', 'phone', 'mfa_key', 'enable_mfa', 'posts')
+    column_list = ('id', 'email', 'password', 'firstname', 'lastname', 'phone', 'role', 'mfa_key', 'enable_mfa', 'posts')
+
+
+# DELETE AT THE END
+class LogView(ModelView):
+    def is_accessible(self):
+        return current_user.is_authenticated and current_user.role == 'db_admin'
+
+    def inaccessible_callback(self, name, **kwargs):
+        if current_user.is_authenticated:
+            return render_template('errors/error2.html')
+        flash('Administrator access required', category='danger')
+        return redirect(url_for('accounts.login'))
+
+    column_display_pk = True
+    column_hide_backrefs = False
+    column_list = ('id', 'userid', 'registration', 'latest_login', 'previous_login', 'latest_ip', 'previous_ip', 'user')
+    can_create = False
+    can_edit = False
+    can_delete = False
+
+
+def roles_required(*roles):
+    def inner_decorator(f):
+        @wraps(f)
+        def wrapped(*args, **kwargs):
+            if current_user.role not in roles:
+                return render_template('errors/error2.html')
+            return f(*args, **kwargs)
+
+        return wrapped
+
+    return inner_decorator
+
+
+logger = logging.getLogger('Log')
+handler = logging.FileHandler('logger', 'a')
+formatter = logging.Formatter('%(asctime)s : %(message)s', '%d/%m/%Y %I:%M:%S %p')
+handler.setFormatter(formatter)
+logger.addHandler(handler)
+handler.setLevel(logging.WARNING)
 
 
 admin = Admin(app, name='DB Admin', template_mode='bootstrap4')
@@ -162,6 +243,7 @@ admin._menu = admin._menu[1:]
 admin.add_link(MainIndexLink(name='Home Page'))
 admin.add_view(PostView(Post, db.session))
 admin.add_view(UserView(User, db.session))
+admin.add_view(LogView(Log, db.session))
 
 # Rate Limiting
 limiter = Limiter(

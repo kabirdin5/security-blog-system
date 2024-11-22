@@ -1,5 +1,5 @@
 from flask import Blueprint, render_template, flash, url_for, redirect
-from config import db, Post
+from config import db, Post, roles_required
 from posts.forms import PostForm
 from sqlalchemy import desc
 from flask_login import current_user, login_required
@@ -8,6 +8,7 @@ posts_bp = Blueprint('posts', __name__, template_folder='template')
 
 @posts_bp.route('/create', methods=('GET', 'POST'))
 @login_required
+@roles_required('end_user')
 def create():
     form = PostForm()
 
@@ -24,12 +25,14 @@ def create():
 
 @posts_bp.route('/posts')
 @login_required
+@roles_required('end_user')
 def posts():
     all_posts = Post.query.order_by(desc('id')).all()
     return render_template('posts/posts.html', posts=all_posts)
 
 @posts_bp.route('/<int:id>/update', methods=('GET', 'POST'))
 @login_required
+@roles_required('end_user')
 def update(id):
     post_to_update = Post.query.filter_by(id=id).first()
 
@@ -55,6 +58,7 @@ def update(id):
 
 @posts_bp.route('/<int:id>/delete')
 @login_required
+@roles_required('end_user')
 def delete(id):
     if current_user.get_id() != str(Post.query.filter_by(id=id).first().userid):
         flash('You are not authorised to delete this post.', category='danger')

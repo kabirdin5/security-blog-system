@@ -1,11 +1,13 @@
+from datetime import datetime
+
 import pyotp
-from flask import Blueprint, render_template, flash, redirect, url_for, session
+from flask import Blueprint, render_template, flash, redirect, url_for, session, request
 from flask_limiter.util import get_remote_address
 from flask_login import login_user, logout_user, current_user, login_required
 from markupsafe import Markup
 
 from accounts.forms import RegistrationForm, LoginForm
-from config import User, db, limiter, Post, login_manager
+from config import User, db, limiter, Post, roles_required, Log, logger
 
 accounts_bp = Blueprint('accounts', __name__, template_folder='templates')
 
@@ -14,14 +16,19 @@ accounts_bp = Blueprint('accounts', __name__, template_folder='templates')
 def registration():
     if current_user.is_authenticated:
         flash('You are already logged in', category="info")
-        return redirect(url_for('posts.posts'))
+        if current_user.role == 'db_admin':
+            return redirect(url_for('admin.index'))
+        elif current_user.role == 'sec_admin':
+            return redirect(url_for('security.security'))
+        else:
+            return redirect(url_for('posts.posts'))
 
     form = RegistrationForm()
 
     if form.validate_on_submit():
 
-        queryEmail = User.query.filter_by(email=form.email.data).first()
-        if queryEmail:
+        user = User.query.filter_by(email=form.email.data).first()
+        if user:
             flash('Email already exists', category="danger")
             return render_template('accounts/registration.html', form=form)
 
@@ -34,6 +41,11 @@ def registration():
 
         db.session.add(new_user)
         db.session.commit()
+
+        new_user.generate_log()
+
+        logger.warning('[User: {}, Role: {}, IP: {}] Successful Registration'.format(new_user.email, new_user.role,
+                                                                                  request.remote_addr))
 
         flash('Account created. You must enable Multi-Factor Authentication first to login.', category='success')
         return render_template('accounts/setup_mfa.html', secret=new_user.mfa_key, uri=new_user.uri)
@@ -49,7 +61,12 @@ def registration():
 def login():
     if current_user.is_authenticated:
         flash('You are already logged in', category="info")
-        return redirect(url_for('posts.posts'))
+        if current_user.role == 'db_admin':
+            return redirect(url_for('admin.index'))
+        elif current_user.role == 'sec_admin':
+            return redirect(url_for('security.security'))
+        else:
+            return redirect(url_for('posts.posts'))
 
     form = LoginForm()
 
@@ -80,7 +97,30 @@ def login():
                 flash('Account Logged In', category='success')
                 login_user(user)
 
-                return redirect(url_for('posts.posts'))
+                logger.warning('[User: {}, Role: {}, IP {}] Successful Login'.format(user, current_user.role,
+                                                                                     request.remote_addr))
+
+                log = Log.query.filter_by(userid=user.id).first()
+
+                if log is None:
+                    log = Log(userid=user.id)
+                    db.session.add(log)
+                    db.session.commit()
+
+                if log.latest_login:
+                    log.previous_login = log.latest_login
+                log.latest_login = datetime.now()
+                if log.latest_ip:
+                    log.previous_ip = log.latest_ip
+                log.latest_ip = request.remote_addr
+                db.session.commit()
+
+                if current_user.role == 'db_admin':
+                    return redirect(url_for('admin.index'))
+                elif current_user.role == 'sec_admin':
+                    return redirect(url_for('security.security'))
+                else:
+                    return redirect(url_for('posts.posts'))
 
         session['attempts'] += 1
         if session['attempts'] >= 3:
@@ -107,6 +147,7 @@ def logout():
 
 @accounts_bp.route('/account')
 @login_required
+@roles_required('end_user')
 def account():
     posts = Post.query.filter_by(userid=current_user.get_id()).all()
     return render_template('accounts/account.html', posts=posts)
