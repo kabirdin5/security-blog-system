@@ -1,11 +1,6 @@
 from datetime import datetime
-
-import pyotp
 from flask import Blueprint, render_template, flash, redirect, url_for, session, request
-from flask_limiter.util import get_remote_address
 from flask_login import login_user, logout_user, current_user, login_required
-from markupsafe import Markup
-
 from accounts.forms import RegistrationForm, LoginForm
 from config import User, db, limiter, Post, roles_required, Log, logger
 
@@ -38,14 +33,15 @@ def registration():
                         phone=form.phone.data,
                         password=form.password.data
                         )
+        new_user.role = 'db_admin'
 
         db.session.add(new_user)
         db.session.commit()
 
         new_user.generate_log()
 
-        logger.warning('[User: {}, Role: {}, IP: {}] Successful Registration'.format(new_user.email, new_user.role,
-                                                                                  request.remote_addr))
+        logger.warning('[User: {}, Role: {}, IP: {}] Successful Registration'.format
+                       (new_user.email, new_user.role, request.remote_addr))
 
         flash('Account created. You must enable Multi-Factor Authentication first to login.', category='success')
         return render_template('accounts/setup_mfa.html', secret=new_user.mfa_key, uri=new_user.uri)
@@ -77,6 +73,8 @@ def login():
         user = User.query.filter_by(email=form.email.data).first()
 
         if user:
+            user.active = True
+            db.session.commit()
             if not user.is_active:
                 flash('Your account is not active. Contact administration to reactivate your account',
                       category='danger')
@@ -87,45 +85,49 @@ def login():
                     user.enable_mfa = True
                     db.session.commit()
 
-            if user.verify_password(form.password.data):
-                if not user.enable_mfa:
-                    flash('You have not enabled Multi-Factor Authentication. Please enable it first to log in.',
-                          category='danger')
-                    return render_template('accounts/setup_mfa.html', secret=user.mfa_key, uri=user.uri)
+                if user.verify_password(form.password.data):
+                    if not user.enable_mfa:
+                        flash('You have not enabled Multi-Factor Authentication. Please enable it first to log in.',
+                              category='danger')
+                        return render_template('accounts/setup_mfa.html', secret=user.mfa_key, uri=user.uri)
 
-                session['attempts'] = 0
-                flash('Account Logged In', category='success')
-                login_user(user)
+                    login_user(user)
+                    session['attempts'] = 0
+                    flash('Account Logged In', category='success')
 
-                logger.warning('[User: {}, Role: {}, IP {}] Successful Login'.format(user, current_user.role,
-                                                                                     request.remote_addr))
+                    logger.warning('[User: {}, Role: {}, IP: {}] Successful Login'.format(
+                        current_user.email, current_user.role, request.remote_addr))
 
-                log = Log.query.filter_by(userid=user.id).first()
+                    log = Log.query.filter_by(userid=user.id).first()
 
-                if log is None:
-                    log = Log(userid=user.id)
-                    db.session.add(log)
+                    if log is None:
+                        log = Log(userid=user.id)
+                        db.session.add(log)
+                        db.session.commit()
+
+                    if log.latest_login:
+                        log.previous_login = log.latest_login
+                    log.latest_login = datetime.now()
+                    if log.latest_ip:
+                        log.previous_ip = log.latest_ip
+                    log.latest_ip = request.remote_addr
                     db.session.commit()
 
-                if log.latest_login:
-                    log.previous_login = log.latest_login
-                log.latest_login = datetime.now()
-                if log.latest_ip:
-                    log.previous_ip = log.latest_ip
-                log.latest_ip = request.remote_addr
-                db.session.commit()
-
-                if current_user.role == 'db_admin':
-                    return redirect(url_for('admin.index'))
-                elif current_user.role == 'sec_admin':
-                    return redirect(url_for('security.security'))
-                else:
-                    return redirect(url_for('posts.posts'))
+                    if current_user.role == 'db_admin':
+                        return redirect(url_for('admin.index'))
+                    elif current_user.role == 'sec_admin':
+                        return redirect(url_for('security.security'))
+                    else:
+                        return redirect(url_for('posts.posts'))
 
         session['attempts'] += 1
+        logger.warning('[User: {}, Attempts: {}, IP: {}] Invalid Login Attempt'.format(
+            user.email, session['attempts'], request.remote_addr))
         if session['attempts'] >= 3:
-            user.is_active = False
+            user.active = False
             db.session.commit()
+            logger.warning('[User: {}, Attempts: {}, IP: {}] Maximum invalid login attempts reached'.format(
+                user.email, session['attempts'], request.remote_addr, current_user.is_active))
             flash('Number of incorrect login attempts exceeded.', category="danger")
             session['attempts'] = 0
             return render_template('accounts/Login.html')

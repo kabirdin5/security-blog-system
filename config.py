@@ -1,7 +1,7 @@
 import logging
 from functools import wraps
 
-from flask import Flask, url_for, flash, redirect, render_template
+from flask import Flask, url_for, flash, redirect, render_template, request
 
 from flask_admin import Admin
 from flask_admin.contrib.sqla import ModelView
@@ -171,6 +171,8 @@ class PostView(ModelView):
 
     def inaccessible_callback(self, name, **kwargs):
         if current_user.is_authenticated:
+            logger.warning('[User: {}, Role: {}, URL Requested: {}, IP: {}] Unauthorised role access attempt'.format(
+                    current_user.email, current_user.role, request.url, request.remote_addr))
             return render_template('errors/error2.html')
         flash('Administrator access required', category='danger')
         return redirect(url_for('accounts.login'))
@@ -189,6 +191,8 @@ class UserView(ModelView):
 
     def inaccessible_callback(self, name, **kwargs):
         if current_user.is_authenticated:
+            logger.warning('[User: {}, Role: {}, URL Requested: {}, IP: {}] Unauthorised role access attempt'.format(
+                    current_user.email, current_user.role, request.url, request.remote_addr))
             return render_template('errors/error2.html')
         flash('Administrator access required', category='danger')
         return redirect(url_for('accounts.login'))
@@ -198,30 +202,14 @@ class UserView(ModelView):
     column_list = ('id', 'email', 'password', 'firstname', 'lastname', 'phone', 'role', 'mfa_key', 'enable_mfa', 'posts')
 
 
-# DELETE AT THE END
-class LogView(ModelView):
-    def is_accessible(self):
-        return current_user.is_authenticated and current_user.role == 'db_admin'
-
-    def inaccessible_callback(self, name, **kwargs):
-        if current_user.is_authenticated:
-            return render_template('errors/error2.html')
-        flash('Administrator access required', category='danger')
-        return redirect(url_for('accounts.login'))
-
-    column_display_pk = True
-    column_hide_backrefs = False
-    column_list = ('id', 'userid', 'registration', 'latest_login', 'previous_login', 'latest_ip', 'previous_ip', 'user')
-    can_create = False
-    can_edit = False
-    can_delete = False
-
-
 def roles_required(*roles):
     def inner_decorator(f):
         @wraps(f)
         def wrapped(*args, **kwargs):
             if current_user.role not in roles:
+                logger.warning(
+                    '[User: {}, Role: {}, URL Requested: {}, IP: {}] Unauthorised role access attempt'.format(
+                        current_user.email, current_user.role, request.url, request.remote_addr))
                 return render_template('errors/error2.html')
             return f(*args, **kwargs)
 
@@ -243,7 +231,6 @@ admin._menu = admin._menu[1:]
 admin.add_link(MainIndexLink(name='Home Page'))
 admin.add_view(PostView(Post, db.session))
 admin.add_view(UserView(User, db.session))
-admin.add_view(LogView(Log, db.session))
 
 # Rate Limiting
 limiter = Limiter(

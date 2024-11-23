@@ -1,5 +1,5 @@
-from flask import Blueprint, render_template, flash, url_for, redirect
-from config import db, Post, roles_required
+from flask import Blueprint, render_template, flash, url_for, redirect, request
+from config import db, Post, roles_required, logger
 from posts.forms import PostForm
 from sqlalchemy import desc
 from flask_login import current_user, login_required
@@ -19,6 +19,8 @@ def create():
         db.session.commit()
 
         flash('Post created', category='success')
+        logger.warning('[User: {}, Role: {}, Post: {}, IP: {}] Post Created'.format(
+            current_user.email, current_user.role, new_post.id, request.remote_addr))
         return redirect(url_for('posts.posts'))
 
     return render_template('posts/create.html', form=form)
@@ -49,6 +51,9 @@ def update(id):
         post_to_update.update(title=form.title.data, body=form.body.data)
 
         flash('Post updated', category='success')
+        logger.warning('[User: {}, Role: {}, Post: {}, Author: {}, IP: {}] Post Update'.format(
+            current_user.email, current_user.role, post_to_update.id, post_to_update.user.email,
+            request.remote_addr))
         return redirect(url_for('posts.posts'))
 
     form.title.data = post_to_update.title
@@ -63,6 +68,10 @@ def delete(id):
     if current_user.get_id() != str(Post.query.filter_by(id=id).first().userid):
         flash('You are not authorised to delete this post.', category='danger')
         return redirect(url_for('posts.posts'))
+
+    post = Post.query.filter_by(id=id).first()
+    logger.warning('[User: {}, Role: {}, Post: {}, Author: {}, IP: {}] Post Deletion'.format(
+        current_user.email, current_user.role, post.id, post.user.email, request.remote_addr))
 
     Post.query.filter_by(id=id).delete()
     db.session.commit()

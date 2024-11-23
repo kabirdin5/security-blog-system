@@ -1,5 +1,74 @@
 {% extends "base.html" %}
 
 {% block content %}
-    <h1>Security</h1>
+    <div class="container">
+        <h1>Security</h1>
+        <div class="p-2 row">
+            <div class="col-10"></div>
+            <div class="col-20">
+                <div>
+                    {% with messages = get_flashed_messages(with_categories=true) %}
+                        {% for category, message in messages %}
+
+                        <div style="text-align: left" class="alert alert-{{ category }} mt-3 alert-dismissible" role="alert">
+                            {{ message }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" onclick=delete_flash(this)>
+                                <span>&times;</span>
+                            </button>
+                        </div>
+
+                        {% endfor %}
+                    {% endwith %}
+                </div>
+                <div class="form-group text-left">
+                    <h3>User Registration and Login Event Log</h3>
+                    <table border="2">
+                        <div class="font-weight-bold">
+                            <tr class="table-header bg-dark text-white border border-dark">
+                                    <th>Account#</th>
+                                    <th>Username</th>
+                                    <th>Role</th>
+                                    <th>Registered</th>
+                                    <th>Latest Login</th>
+                                    <th>Previous Login</th>
+                                    <th>Latest IP</th>
+                                    <th>Previous IP</th>
+                            </tr>
+                        </div>
+                            <div class="table-body">
+                                {% for log in logInfo %}
+                                    <tr>
+                                        <td>{{ log.user.id }}</td>
+                                        <td>{{ log.user.email }}</td>
+                                        <td>{{ log.user.role }}</td>
+                                        <td>{{ log.registration }}</td>
+                                        <td>{{ log.latest_login }}</td>
+                                        <td>{{ log.previous_login }}</td>
+                                        <td>{{ log.latest_ip }}</td>
+                                        <td>{{ log.previous_ip }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </div>
+                    </table>
+
+                    <h3>User Event Log</h3>
+                    <table border="2">
+                        <tr class="table-header bg-dark text-white border border-dark">
+                            <div class="font-weight-bold">
+                                <th>Last 10 Security Log Entries</th>
+                            </div>
+                        </tr>
+                         <div class="table-body">
+                            {% for log in logs %}
+                                <tr>
+                                    <td>{{ log }}</td>
+                                </tr>
+                            {% endfor %}
+                         </div>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
 {% endblock %}
