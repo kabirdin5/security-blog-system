@@ -12,7 +12,9 @@ Flask-Script
 Flask-SQLAlchemy
 Flask-WTF
 Flask-Admin
+Flask-Bcrypt
 WTForms
 
 pyotp
 flask-qrcode
+argon2-cffi

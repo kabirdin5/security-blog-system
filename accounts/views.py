@@ -73,8 +73,6 @@ def login():
         user = User.query.filter_by(email=form.email.data).first()
 
         if user:
-            user.active = True
-            db.session.commit()
             if not user.is_active:
                 flash('Your account is not active. Contact administration to reactivate your account',
                       category='danger')

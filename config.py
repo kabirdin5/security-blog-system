@@ -18,6 +18,7 @@ from flask_limiter.util import get_remote_address
 from flask_qrcode import QRcode
 from flask_login import LoginManager, current_user
 from flask_login import UserMixin
+from flask_bcrypt import Bcrypt
 
 app = Flask(__name__)
 
@@ -42,6 +43,8 @@ metadata = MetaData(
     }
 )
 
+bcrypt = Bcrypt(app)
+
 db = SQLAlchemy(app, metadata=metadata)
 migrate = Migrate(app, db)
 qrcode = QRcode(app)
@@ -51,7 +54,6 @@ login_manager.login_view = 'accounts.login'
 login_manager.login_message = 'You must be logged in to access this page.'
 login_manager.login_message_category = 'info'
 login_manager.init_app(app)
-
 
 @login_manager.user_loader
 def load_user(id):
@@ -114,15 +116,14 @@ class User(db.Model, UserMixin):
         self.firstname = firstname
         self.lastname = lastname
         self.phone = phone
-        self.password = password
+        self.password = bcrypt.generate_password_hash(password)
         self.mfa_key = pyotp.random_base32()
         self.enable_mfa = False
         self.uri = pyotp.TOTP(self.mfa_key).provisioning_uri(name=self.email, issuer_name="CSC2031")
         self.role = 'end_user'
 
     def verify_password(self, givenPassword):
-        if self.password == givenPassword:
-            return True
+        return bcrypt.check_password_hash(self.password, givenPassword)
 
     def verify_pin(self, givenPin):
         totp = pyotp.TOTP(self.mfa_key)

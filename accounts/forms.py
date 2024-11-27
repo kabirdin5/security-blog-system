@@ -28,4 +28,4 @@ class LoginForm(FlaskForm):
     password = PasswordField(validators=[DataRequired()])
     pin = StringField(validators=[DataRequired()])
     submit = SubmitField()
-    recaptcha = RecaptchaField()
+    #recaptcha = RecaptchaField()
