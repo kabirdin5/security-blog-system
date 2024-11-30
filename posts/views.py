@@ -25,19 +25,22 @@ def create():
 
     return render_template('posts/create.html', form=form)
 
+
 @posts_bp.route('/posts')
 @login_required
 @roles_required('end_user')
 def posts():
     all_posts = Post.query.order_by(desc('id')).all()
+    for post in all_posts:
+        post.decryptPost()
     return render_template('posts/posts.html', posts=all_posts)
+
 
 @posts_bp.route('/<int:id>/update', methods=('GET', 'POST'))
 @login_required
 @roles_required('end_user')
 def update(id):
     post_to_update = Post.query.filter_by(id=id).first()
-
     if current_user.get_id() != str(post_to_update.userid):
         flash('You are not authorised to update this post.', category='danger')
         return redirect(url_for('posts.posts'))
@@ -45,10 +48,12 @@ def update(id):
     if not post_to_update:
         return redirect(url_for('posts.posts'))
 
+    post_to_update.decryptPost()
+
     form = PostForm()
 
     if form.validate_on_submit():
-        post_to_update.update(title=form.title.data, body=form.body.data)
+        post_to_update.encryptPost(form.title.data, form.body.data)
 
         flash('Post updated', category='success')
         logger.warning('[User: {}, Role: {}, Post: {}, Author: {}, IP: {}] Post Update'.format(
@@ -60,6 +65,7 @@ def update(id):
     form.body.data = post_to_update.body
 
     return render_template('posts/update.html', form=form)
+
 
 @posts_bp.route('/<int:id>/delete')
 @login_required

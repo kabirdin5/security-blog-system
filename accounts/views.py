@@ -33,7 +33,6 @@ def registration():
                         phone=form.phone.data,
                         password=form.password.data
                         )
-        new_user.role = 'db_admin'
 
         db.session.add(new_user)
         db.session.commit()
@@ -73,6 +72,8 @@ def login():
         user = User.query.filter_by(email=form.email.data).first()
 
         if user:
+            user.active = True
+            db.session.commit()
             if not user.is_active:
                 flash('Your account is not active. Contact administration to reactivate your account',
                       category='danger')
@@ -119,8 +120,12 @@ def login():
                         return redirect(url_for('posts.posts'))
 
         session['attempts'] += 1
-        logger.warning('[User: {}, Attempts: {}, IP: {}] Invalid Login Attempt'.format(
-            user.email, session['attempts'], request.remote_addr))
+        if user:
+            logger.warning('[User: {}, Attempts: {}, IP: {}] Invalid Login Attempt'.format(
+                user.email, session['attempts'], request.remote_addr))
+        else:
+            logger.warning('[User: (Invalid email), Attempts: {}, IP: {}] Invalid Login Attempt'.format(
+                session['attempts'], request.remote_addr))
         if session['attempts'] >= 3:
             user.active = False
             db.session.commit()
@@ -150,4 +155,6 @@ def logout():
 @roles_required('end_user')
 def account():
     posts = Post.query.filter_by(userid=current_user.get_id()).all()
+    for post in posts:
+        post.decryptPost()
     return render_template('accounts/account.html', posts=posts)

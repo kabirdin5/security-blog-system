@@ -1,3 +1,4 @@
+import base64
 import logging
 from functools import wraps
 
@@ -19,6 +20,8 @@ from flask_qrcode import QRcode
 from flask_login import LoginManager, current_user
 from flask_login import UserMixin
 from flask_bcrypt import Bcrypt
+from cryptography.fernet import Fernet
+from hashlib import scrypt
 
 app = Flask(__name__)
 
@@ -55,6 +58,7 @@ login_manager.login_message = 'You must be logged in to access this page.'
 login_manager.login_message_category = 'info'
 login_manager.init_app(app)
 
+
 @login_manager.user_loader
 def load_user(id):
     return User.query.get(int(id))
@@ -74,14 +78,26 @@ class Post(db.Model):
     def __init__(self, userid, title, body):
         self.created = datetime.now()
         self.userid = userid
-        self.title = title
-        self.body = body
+        cipher = current_user.storedCipher()
+        self.title = cipher.encrypt(title.encode()).decode()
+        self.body = cipher.encrypt(body.encode()).decode()
 
     def update(self, title, body):
         self.created = datetime.now()
         self.title = title
         self.body = body
         db.session.commit()
+
+    def encryptPost(self, title, body):
+        cipher = current_user.storedCipher()
+        self.title = cipher.encrypt(title.encode()).decode()
+        self.body = cipher.encrypt(body.encode()).decode()
+        db.session.commit()
+
+    def decryptPost(self):
+        cipher = current_user.storedCipher()
+        self.title = cipher.decrypt(self.title.encode()).decode()
+        self.body = cipher.decrypt(self.body.encode()).decode()
 
 
 class User(db.Model, UserMixin):
@@ -111,6 +127,8 @@ class User(db.Model, UserMixin):
 
     role = db.Column(db.String(), nullable=False, default='end_user')
 
+    salt = db.Column(db.String(100), nullable=False)
+
     def __init__(self, email, firstname, lastname, phone, password):
         self.email = email
         self.firstname = firstname
@@ -121,6 +139,16 @@ class User(db.Model, UserMixin):
         self.enable_mfa = False
         self.uri = pyotp.TOTP(self.mfa_key).provisioning_uri(name=self.email, issuer_name="CSC2031")
         self.role = 'end_user'
+        self.salt = base64.b64encode(secrets.token_bytes(32)).decode()
+
+    def storedCipher(self):
+        key = scrypt(password=self.password,
+                     salt=self.salt.encode(),
+                     n=2048,
+                     r=8,
+                     p=1,
+                     dklen=32)
+        return Fernet(base64.b64encode(key))
 
     def verify_password(self, givenPassword):
         return bcrypt.check_password_hash(self.password, givenPassword)
@@ -173,7 +201,7 @@ class PostView(ModelView):
     def inaccessible_callback(self, name, **kwargs):
         if current_user.is_authenticated:
             logger.warning('[User: {}, Role: {}, URL Requested: {}, IP: {}] Unauthorised role access attempt'.format(
-                    current_user.email, current_user.role, request.url, request.remote_addr))
+                current_user.email, current_user.role, request.url, request.remote_addr))
             return render_template('errors/error2.html')
         flash('Administrator access required', category='danger')
         return redirect(url_for('accounts.login'))
@@ -193,14 +221,15 @@ class UserView(ModelView):
     def inaccessible_callback(self, name, **kwargs):
         if current_user.is_authenticated:
             logger.warning('[User: {}, Role: {}, URL Requested: {}, IP: {}] Unauthorised role access attempt'.format(
-                    current_user.email, current_user.role, request.url, request.remote_addr))
+                current_user.email, current_user.role, request.url, request.remote_addr))
             return render_template('errors/error2.html')
         flash('Administrator access required', category='danger')
         return redirect(url_for('accounts.login'))
 
     column_display_pk = True  # optional, but I like to see the IDs in the list
     column_hide_backrefs = False
-    column_list = ('id', 'email', 'password', 'firstname', 'lastname', 'phone', 'role', 'mfa_key', 'enable_mfa', 'posts')
+    column_list = (
+        'id', 'email', 'password', 'firstname', 'lastname', 'phone', 'role', 'mfa_key', 'enable_mfa', 'salt', 'posts')
 
 
 def roles_required(*roles):
@@ -225,7 +254,6 @@ formatter = logging.Formatter('%(asctime)s : %(message)s', '%d/%m/%Y %I:%M:%S %p
 handler.setFormatter(formatter)
 logger.addHandler(handler)
 handler.setLevel(logging.WARNING)
-
 
 admin = Admin(app, name='DB Admin', template_mode='bootstrap4')
 admin._menu = admin._menu[1:]

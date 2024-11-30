@@ -18,3 +18,4 @@ WTForms
 pyotp
 flask-qrcode
 argon2-cffi
+cryptography
