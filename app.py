@@ -7,7 +7,20 @@ def index():
 
 @app.errorhandler(429)
 def errorHandling(e):
-    return render_template('errors/error1.html'), 429
+    return render_template('errors/requestOverload.html'), 429
+
+@app.errorhandler(400)
+def errorHandling(e):
+    return render_template('errors/badRequest.html'), 400
+
+@app.errorhandler(404)
+def errorHandling(e):
+    return render_template('errors/notFound.html'), 404
+
+@app.errorhandler(501)
+def errorHandling(e):
+    return render_template('errors/notImplemented.html'), 501
+
 
 if __name__ == '__main__':
     app.run()

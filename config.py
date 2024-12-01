@@ -210,7 +210,7 @@ class PostView(ModelView):
         if current_user.is_authenticated:
             logger.warning('[User: {}, Role: {}, URL Requested: {}, IP: {}] Unauthorised role access attempt'.format(
                 current_user.email, current_user.role, request.url, request.remote_addr))
-            return render_template('errors/error2.html')
+            return render_template('errors/unauthorised.html')
         flash('Administrator access required', category='danger')
         return redirect(url_for('accounts.login'))
 
@@ -230,7 +230,7 @@ class UserView(ModelView):
         if current_user.is_authenticated:
             logger.warning('[User: {}, Role: {}, URL Requested: {}, IP: {}] Unauthorised role access attempt'.format(
                 current_user.email, current_user.role, request.url, request.remote_addr))
-            return render_template('errors/error2.html')
+            return render_template('errors/unauthorised.html')
         flash('Administrator access required', category='danger')
         return redirect(url_for('accounts.login'))
 
@@ -248,7 +248,7 @@ def roles_required(*roles):
                 logger.warning(
                     '[User: {}, Role: {}, URL Requested: {}, IP: {}] Unauthorised role access attempt'.format(
                         current_user.email, current_user.role, request.url, request.remote_addr))
-                return render_template('errors/error2.html')
+                return render_template('errors/unauthorised.html')
             return f(*args, **kwargs)
 
         return wrapped
