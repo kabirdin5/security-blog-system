@@ -9,6 +9,7 @@ from flask_admin.contrib.sqla import ModelView
 from flask_admin.menu import MenuLink
 import secrets
 import pyotp
+import os
 
 from flask_sqlalchemy import SQLAlchemy
 from flask_migrate import Migrate
@@ -22,16 +23,24 @@ from flask_login import UserMixin
 from flask_bcrypt import Bcrypt
 from cryptography.fernet import Fernet
 from hashlib import scrypt
+from dotenv import load_dotenv
 
 app = Flask(__name__)
 
 # SECRET KEY FOR FLASK FORMS
 app.config['SECRET_KEY'] = secrets.token_hex(16)
 
+load_dotenv('storedData.env')
+echo = os.getenv('SQLALCHEMY_ECHO')
+trackModif = os.getenv('SQLALCHEMY_TRACK_MODIFICATIONS')
+
+echo = True if echo[0] == 'T' else False
+trackModif = True if trackModif[0] == 'T' else False
+
 # DATABASE CONFIGURATION
-app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///csc2031blog.db'  # location of database
-app.config['SQLALCHEMY_ECHO'] = True  # SQL commands will be output to console
-app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False  # prevents signal being made after each change
+app.config['SQLALCHEMY_DATABASE_URI'] = os.getenv('SQLALCHEMY_DATABASE_URI')  # location of database
+app.config['SQLALCHEMY_ECHO'] = echo  # SQL commands will be output to console
+app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = trackModif  # prevents signal being made after each change
 app.config['RECAPTCHA_PUBLIC_KEY'] = '6LdgyVUqAAAAAOlpHkzRlx7dr2F0SYp3QTp5Mo96'
 app.config['RECAPTCHA_PRIVATE_KEY'] = '6LdgyVUqAAAAANmq8UrWlHqa4taLr7ZR8nJWh_Pd'
 app.config['FLASK_ADMIN_FLUID_LAYOUT'] = True
@@ -57,7 +66,6 @@ login_manager.login_view = 'accounts.login'
 login_manager.login_message = 'You must be logged in to access this page.'
 login_manager.login_message_category = 'info'
 login_manager.init_app(app)
-
 
 @login_manager.user_loader
 def load_user(id):
