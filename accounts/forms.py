@@ -1,13 +1,17 @@
 from flask_wtf import FlaskForm, RecaptchaField
 from wtforms import StringField, PasswordField, SubmitField
-from wtforms.validators import DataRequired, EqualTo, Length, Regexp
+from wtforms.validators import DataRequired, EqualTo, Length, Regexp, Email
 
 
 class RegistrationForm(FlaskForm):
-    email = StringField(validators=[DataRequired()])
-    firstname = StringField(validators=[DataRequired()])
-    lastname = StringField(validators=[DataRequired()])
-    phone = StringField(validators=[DataRequired()])
+    email = StringField(validators=[DataRequired(), Email(message="Email address not valid.")])
+    firstname = StringField(validators=[DataRequired(), Regexp('^[a-zA-Z-]+$',
+                                                        message="First name must only contain letters or hyphens (-)")])
+    lastname = StringField(validators=[DataRequired(), Regexp('^[a-zA-Z-]+$',
+                                                        message="Last name must only contain letters or hyphens (-)")])
+    phone = StringField(validators=[DataRequired(),
+                                    Regexp('^(02\d-\d{8}|011\d-\d{7}|01\d1-\d{7}|01\d{3}-\d{5,6})$',
+                                           message = 'Phone number must follow the E.164 standards')])
     password = PasswordField(
         validators=[DataRequired(),
                     Length(min=8, max=15, message="Password must be between 8 to 15 characters in length."),
@@ -28,4 +32,4 @@ class LoginForm(FlaskForm):
     password = PasswordField(validators=[DataRequired()])
     pin = StringField(validators=[DataRequired()])
     submit = SubmitField()
-    #recaptcha = RecaptchaField()
+    # recaptcha = RecaptchaField()
