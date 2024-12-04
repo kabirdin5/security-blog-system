@@ -1,5 +1,6 @@
 import base64
 import logging
+import re
 from functools import wraps
 
 from flask import Flask, url_for, flash, redirect, render_template, request
@@ -66,6 +67,7 @@ login_manager.login_view = 'accounts.login'
 login_manager.login_message = 'You must be logged in to access this page.'
 login_manager.login_message_category = 'info'
 login_manager.init_app(app)
+
 
 @login_manager.user_loader
 def load_user(id):
@@ -221,7 +223,6 @@ class PostView(ModelView):
     can_edit = False
     can_delete = False
 
-
 class UserView(ModelView):
     def is_accessible(self):
         return current_user.is_authenticated and current_user.role == 'db_admin'
@@ -254,6 +255,35 @@ def roles_required(*roles):
         return wrapped
 
     return inner_decorator
+
+
+conditions = {
+    'SQL Injection': [re.compile(r'.*\bUnion\b', re.IGNORECASE),
+                        re.compile(r'.*\bSelect\b', re.IGNORECASE),
+                        re.compile(r'.*\bInsert\b', re.IGNORECASE),
+                        re.compile(r'.*\bDrop\b', re.IGNORECASE),
+                        re.compile(r'.*\bAlter\b', re.IGNORECASE),
+                        re.compile(r'.*\b;\b', re.IGNORECASE),
+                        re.compile(r'.*\b`\b', re.IGNORECASE),
+                        re.compile(r".*\b'\b", re.IGNORECASE)],
+    'XXS': [re.compile(r'.*<script>', re.IGNORECASE),
+            re.compile(r'.*<iframe>', re.IGNORECASE),
+            re.compile(r'.*\b%3Cscript%3E\b', re.IGNORECASE),
+            re.compile(r'.*\b%3Ciframe%3E\b', re.IGNORECASE)],
+    'Path Traversal': [re.compile(r'.*\.\./.*', re.IGNORECASE),
+                        re.compile(r'.*\.\..*', re.IGNORECASE),
+                        re.compile(r'.*\b%2e%2e%2f\b', re.IGNORECASE),
+                        re.compile(r'.*\b%2e%2e/\b', re.IGNORECASE),
+                        re.compile(r'.*\b\.\.%2f\b', re.IGNORECASE)]
+}
+@app.before_request
+def waf_function_name():
+    for attack_type, attack_pattern in conditions.items():
+        print(attack_pattern)
+        for pattern in attack_pattern:
+            print(pattern)
+            if pattern.search(request.path) or pattern.search(request.query_string.decode()):
+                return render_template('errors/attack.html', label=attack_type)
 
 
 logger = logging.getLogger('Log')
