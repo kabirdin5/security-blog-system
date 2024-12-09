@@ -32,7 +32,9 @@ def create():
 def posts():
     all_posts = Post.query.order_by(desc('id')).all()
     for post in all_posts:
-        post.decryptPost()
+        userCipher = post.user.storedCipher()
+        post.title = userCipher.decrypt(post.title.encode()).decode()
+        post.body = userCipher.decrypt(post.body.encode()).decode()
     return render_template('posts/posts.html', posts=all_posts)
 
 

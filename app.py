@@ -21,7 +21,11 @@ def errorHandling(e):
 def errorHandling(e):
     return render_template('errors/notImplemented.html'), 501
 
+@app.errorhandler(500)
+def errorHandling(e):
+    return render_template('errors/internalServer.html'), 500
+
 
 if __name__ == '__main__':
-    app.run()
+    app.run(ssl_context=('cert.pem', 'key.pem'))
 

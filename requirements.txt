@@ -21,3 +21,4 @@ argon2-cffi
 cryptography
 email_validator
 python-dotenv
+Flask-Talisman

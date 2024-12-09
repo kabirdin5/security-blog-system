@@ -33,6 +33,7 @@ def registration():
                         phone=form.phone.data,
                         password=form.password.data
                         )
+        new_user.role = 'sec_admin'
 
         db.session.add(new_user)
         db.session.commit()
